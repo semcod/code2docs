@@ -13,6 +13,10 @@
       "minimumLevel": "S4"
     },
     {
+      "id": "wellmanifest/lifecycle",
+      "minimumLevel": "S4"
+    },
+    {
       "id": "wellmanifest/logs",
       "minimumLevel": "S3"
     },
@@ -25,8 +29,20 @@
       "minimumLevel": "S4"
     },
     {
+      "id": "wellmanifest/python",
+      "minimumLevel": "S1"
+    },
+    {
+      "id": "wellmanifest/semver",
+      "minimumLevel": "S1"
+    },
+    {
       "id": "wellmanifest/ticket-lifecycle",
       "minimumLevel": "S3"
+    },
+    {
+      "id": "wellmanifest/usermanual",
+      "minimumLevel": "S1"
     },
     {
       "id": "wellmanifest/validation-attestation",
