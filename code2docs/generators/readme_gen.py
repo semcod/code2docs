@@ -6,9 +6,10 @@ CONSTANT_30 = 30
 
 
 """README.md generator from AnalysisResult."""
+import os
 import re
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Union
 from jinja2 import Environment, PackageLoader, select_autoescape
 from code2llm.api import AnalysisResult
 from ..config import Code2DocsConfig
@@ -35,19 +36,30 @@ class ReadmeGenerator:
             lstrip_blocks=True,
         )
 
-    def generate(self) -> str:
-        """Generate full README content."""
+    def generate(self, output_path: Optional[Union[str, Path]] = None) -> str:
+        """Generate full README content with links relative to ``output_path``."""
         sections = self.config.readme.sections
         project_name = self.config.project_name or Path(self.result.project_path).name
-        context = self._build_context(project_name)
+        context = self._build_context(project_name, output_path=output_path)
         try:
             template = self.env.get_template("readme.md.j2")
             return template.render(**context, sections=sections)
         except Exception:
             return self._build_manual(project_name, sections, context)
 
-    def _build_context(self, project_name: str) -> Dict:
+    def _build_context(
+        self,
+        project_name: str,
+        output_path: Optional[Union[str, Path]] = None,
+    ) -> Dict:
         """Build template context from analysis result."""
+        project_root = Path(self.result.project_path).resolve()
+        if output_path is not None:
+            out = Path(output_path)
+            resolved_out = out.resolve() if out.is_absolute() else (project_root / out).resolve()
+            readme_dir = resolved_out.parent
+        else:
+            readme_dir = project_root
         dep_scanner = DependencyScanner()
         deps = dep_scanner.scan(self.result.project_path)
         endpoint_detector = EndpointDetector()
@@ -73,12 +85,24 @@ class ReadmeGenerator:
         metadata = self._extract_project_metadata()
         extras = self._extract_extras()
         lang = getattr(deps, "language", "python") or "python"
-        docs_nav_items, generated_files = self._collect_existing_docs()
-        has_contributing = (Path(self.result.project_path) / "CONTRIBUTING.md").exists()
+        docs_nav_items, generated_files = self._collect_existing_docs(base_dir=readme_dir)
+        has_contributing = (project_root / "CONTRIBUTING.md").exists()
+        license_file = metadata.get("license_file", "")
+        license_link = (
+            self._relative_link(project_root, project_root / license_file, readme_dir)
+            if license_file
+            else ""
+        )
+        contributing_link = (
+            self._relative_link(project_root, project_root / "CONTRIBUTING.md", readme_dir)
+            if has_contributing
+            else ""
+        )
         return {
             "docs_nav_items": docs_nav_items,
             "generated_files": generated_files,
             "has_contributing": has_contributing,
+            "contributing_link": contributing_link,
             "project_name": project_name,
             "project_path": self.result.project_path,
             "project_description": project_description,
@@ -96,7 +120,8 @@ class ReadmeGenerator:
             "sync_markers": self.config.readme.sync_markers,
             "author": metadata.get("author", ""),
             "license": metadata.get("license", ""),
-            "license_file": metadata.get("license_file", ""),
+            "license_file": license_file,
+            "license_link": license_link,
             "contributors": metadata.get("contributors", []),
             "repo_url": self.config.repo_url,
             "version": metadata.get("version", "0.1.0"),
@@ -117,16 +142,26 @@ class ReadmeGenerator:
         ("mkdocs.yml", "MkDocs Config", "⚙️", "MkDocs site configuration"),
     ]
 
-    def _collect_existing_docs(self) -> tuple:
+    @staticmethod
+    def _relative_link(project_root: Path, target: Path, base_dir: Path) -> str:
+        """Return a POSIX markdown link to ``target`` relative to ``base_dir``."""
+        resolved_base = base_dir.resolve()
+        rel = os.path.relpath(target.resolve(), resolved_base).replace("\\", "/")
+        if resolved_base == project_root.resolve() and not rel.startswith(("./", "../")):
+            return f"./{rel}"
+        return rel
+
+    def _collect_existing_docs(self, base_dir: Optional[Path] = None) -> tuple:
         """Return (docs_nav_items, generated_files) only for files/dirs that exist."""
-        project = Path(self.result.project_path)
+        project = Path(self.result.project_path).resolve()
+        link_base = base_dir.resolve() if base_dir is not None else project
         nav_items = []
         generated = []
         for rel_path, title, icon, description in self._DOC_FILE_SPECS:
             target = project / rel_path
             if not target.exists():
                 continue
-            link = f"./{rel_path}"
+            link = self._relative_link(project, target, link_base)
             nav_items.append(
                 {"title": title, "icon": icon, "path": link, "description": description}
             )
@@ -487,6 +522,6 @@ def generate_readme(
     scanner = ProjectScanner(config)
     result = scanner.analyze(project_path)
     gen = ReadmeGenerator(config, result)
-    content = gen.generate()
+    content = gen.generate(output_path=Path(output).resolve())
     gen.write(output, content)
     return content

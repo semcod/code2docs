@@ -18,17 +18,17 @@ class ReadmeGeneratorAdapter(BaseGenerator):
         from .readme_gen import ReadmeGenerator
 
         gen = ReadmeGenerator(self.config, self.result)
-        content = gen.generate()
-        if ctx.dry_run:
-            click.echo(f"\n--- README.md ({len(content)} chars) ---")
-            preview = content[:500] + "..." if len(content) > 500 else content
-            click.echo(preview)
-            return None
         readme_output = Path(self.config.readme_output)
         if readme_output.parent == Path("."):
             readme_path = ctx.docs_dir / readme_output.name
         else:
             readme_path = ctx.project / readme_output
+        content = gen.generate(output_path=readme_path)
+        if ctx.dry_run:
+            click.echo(f"\n--- README.md ({len(content)} chars) ---")
+            preview = content[:500] + "..." if len(content) > 500 else content
+            click.echo(preview)
+            return None
         gen.write(str(readme_path), content)
         return f"✅ {readme_path.relative_to(ctx.project)}"
 
