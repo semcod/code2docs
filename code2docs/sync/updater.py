@@ -29,9 +29,10 @@ class Updater:
         changed_modules = {c.module for c in changes}
 
         # Always regenerate README (it references all modules)
+        readme_path = project / self.config.readme_output
         readme_gen = ReadmeGenerator(self.config, result)
-        readme_content = readme_gen.generate()
-        readme_gen.write(str(project / self.config.readme_output), readme_content)
+        readme_content = readme_gen.generate(output_path=readme_path)
+        readme_gen.write(str(readme_path), readme_content)
 
         docs_dir = project / self.config.output
         docs_dir.mkdir(parents=True, exist_ok=True)

@@ -15,7 +15,7 @@
 
 {% if author or license or repo_url %}
 **Author:** {% if author %}{{ author }}{% else %}Not specified{% endif %}  
-**License:** {% if license %}{{ license }}{% if license_file %}[({{ license_file }})](./{{ license_file }}){% endif %}{% else %}Not specified{% endif %}  
+**License:** {% if license %}{% if license_file %}[{{ license }}]({{ license_link or ('./' ~ license_file) }}){% else %}{{ license }}{% endif %}{% else %}Not specified{% endif %}  
 {% if repo_url %}**Repository:** [{{ repo_url }}]({{ repo_url }}){% endif %}
 
 {% endif %}
@@ -316,7 +316,7 @@ Content outside the markers is preserved when regenerating. Enable this with `sy
 {% endfor %}
 {% endif %}
 
-{% if has_contributing %}We welcome contributions! Please see [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines.{% else %}We welcome contributions! Open an issue or pull request to get started.{% endif %}
+{% if has_contributing %}We welcome contributions! Please see [CONTRIBUTING.md]({{ contributing_link or './CONTRIBUTING.md' }}) for guidelines.{% else %}We welcome contributions! Open an issue or pull request to get started.{% endif %}
 
 ### Development Setup
 
